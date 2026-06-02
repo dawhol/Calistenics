@@ -6,7 +6,7 @@ import ExerciseCard from '@/components/exercises/ExerciseCard';
 import Modal from '@/components/ui/Modal';
 import { useState, useRef, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
-//import { error } from 'console';
+import ProgramModal from '@/components/ui/ProgramModal';
 
 const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -22,7 +22,10 @@ export default function Home() {
   const[dbExercises, setDbExercises] = useState<any[]>([]);
   const [loading,setLoading] = useState(true);
 
-
+  //states for programs
+  const [dbPrograms, setDbPrograms] = useState<any[]>([]);
+  const [loadingPrograms, setLoadingPrograms] = useState(true);
+  
   //search and filter states
   const [searchTerm, setSearchTerm] = useState(''); //state that holds the current value of the search input/initially empty string
   const [difficultyFilter, setDifficultyFilter] = useState(''); //state that holds the current value of the difficulty filter/initially empty string
@@ -47,26 +50,33 @@ export default function Home() {
 
   //fetch exercises from supabase when component mounts
   useEffect(() => {
-    async function fetchExercises() {
+    async function fetchData() {
       try {
-        const { data, error } = await supabase
+        const { data: exercisesData, error: exError } = await supabase
           .from('exercises') //name of the table in supabase
           .select('*') //select all columns
           .order('id', { ascending: true }); //order by id in ascending order (optional, but helps to have a consistent order)
 
-          if(error) {
-            console.error("Error fetching exercises:", error);
-          } else if (data) {
-            setDbExercises(data); //update the dbExercises state with the fetched data
-          }
+          if (exercisesData) setDbExercises(exercisesData);
+          if (exError) console.error("Error exercises:", exError);
+
+          const {data: programsData, error: progError} = await supabase
+          .from('programs')
+          .select('*')
+          .order('id', { ascending: true });
+
+          if(programsData) setDbPrograms(programsData);
+          if (progError) console.error("Error programs:", progError);
+          
       } catch (error) {
         console.error("Unexpected error:", error);
       } finally {
          setLoading(false); //set loading to false after fetch is complete (whether successful or not)
+         setLoadingPrograms(false);
         }
       }
       
-      fetchExercises(); //call the async function to fetch exercises
+      fetchData(); //call the async function to fetch both exercises and programs when the component mounts
     }, []);
 
     
@@ -83,7 +93,20 @@ export default function Home() {
   const closeModal = () => {
       setIsModalOpen(false); //close the modal
       setSelectedExercise(null); //clear the selected exercise
-    }
+    };
+
+    const [selectedProgram, setSelectedProgram] = useState<any>(null);
+    const [isProgramModalOpen, setIsProgramModalOpen] = useState(false);
+
+    const openProgramModal = (program:any) => {
+      setSelectedProgram(program);
+      setIsProgramModalOpen(true);
+    };
+
+    const closeProgramModal = () => {
+      setIsProgramModalOpen(false);
+      setSelectedProgram(null);
+    };
 
     //filter exercises based on search term and difficulty filter/filteredExercises is a new array that contains only the exercises that match the search term and the selected difficulty filter
     const filteredExercises = dbExercises.filter((exercise) => {
@@ -206,33 +229,47 @@ export default function Home() {
           )} 
         </div>
       </section>
+
+
       
       {/*Programs Section*/}
-      <section id="programs" className="py-20 px-6">
-        <div className="max-w-6xl mx-auto text-center">
-          <h2 className="text-5xl font-bold mb-8">Training Programs</h2>
-          <p className="text-zinc-400 text-lg mb-12">Choose your level and start progressing</p>
-          
-          <div className="grid md:grid-cols-3 gap-6">
-            {/*Program cards will go here, similar to exercise cards but with different content (program name, difficulty, description, etc.)*/}
-            <div className="bg-zinc-900 p-8 rounded-3xl">
-              <h3 className="text-2xl font-bold mb-4">Beginner Program</h3>
-              <p className="text-zinc-400">3 days per week • Full Body</p>
-            </div>
-
-            <div className="bg-zinc-900 p-8 rounded-3xl">
-              <h3 className="text-2xl font-bold mb-4">Intermediate Program</h3>
-              <p className="text-zinc-400">4 days per week • Push/Pull/Legs</p>
-            </div>
-
-            <div className="bg-zinc-900 p-8 rounded-3xl">
-              <h3 className="text-2xl font-bold mb-4">Advanced Program</h3>
-              <p className="text-zinc-400">5 days per week • Skill Focused</p>
-            </div>
+      <section id="programs" className="py-20 px-6 bg-zinc-950">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-5xl font-bold mb-4">Training Programs</h2>
+            <p className="text-zinc-400 text-lg">Structured routines tailored to your level</p>    
           </div>
-        </div>
 
+          {loadingPrograms ? (
+            <div className="text-center text-zinc-500 py-10 text-xl">Loading Programs...</div>
+          ) :(
+            <div className="grid md:grid-cols-2 gap-8">
+              {dbPrograms.map((program) => (
+                <div
+                  key={program.id}
+                  onClick={() => openProgramModal(program)}
+                  className="bg-zinc-900 border-zinc-800 p-8 rounded-3xl hover:border-emerald-500/50 transition-all cursor-pointer flex flex-col justify-between group"
+                >
+                  <div>
+                    <div className="flex justify-between items-start mb-4">
+                      <span className="text-xs font-semibold tracking-wider uppercase text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
+                        {program.difficulty}
+                      </span>
+                    </div>
+                    <h3 className="text-2xl font-bold mb-3 group-hover:text-emerald-400 transition-colors">{program.title}</h3>
+                    <p className="text-zinc-400 leading-relaxed mb-6">{program.description}</p>
+                  </div>
+
+                  <div className="text-emerald-400 font-semibold flex items-center gap-2 text-sm">
+                    View Full Routine <span className="group-hover:translate-x-1 transition-transform"></span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
+          
 
       {/*About Section*/}
       <section id="about" className='py-20 px-6 bg-zinc-900'>
@@ -415,7 +452,15 @@ export default function Home() {
           onClose={closeModal}
         />
       )}
-      
+
+      {isProgramModalOpen && selectedProgram && (
+        <ProgramModal 
+          isOpen={isProgramModalOpen}
+          program={selectedProgram}
+          onClose={closeProgramModal}
+        />
+      )}
+
     </div>
   );
 }
