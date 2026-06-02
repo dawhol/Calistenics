@@ -26,6 +26,9 @@ export default function Home() {
   const [dbPrograms, setDbPrograms] = useState<any[]>([]);
   const [loadingPrograms, setLoadingPrograms] = useState(true);
   
+  //states for testimonials
+  const [dbTestimonials, setDbTestimonials] = useState<any[]>([]);
+
   //search and filter states
   const [searchTerm, setSearchTerm] = useState(''); //state that holds the current value of the search input/initially empty string
   const [difficultyFilter, setDifficultyFilter] = useState(''); //state that holds the current value of the difficulty filter/initially empty string
@@ -34,18 +37,33 @@ export default function Home() {
   const[email, setEmail] = useState(''); //state to hold the current value of the email input in the newsletter subscription form
   const[showSuccess, setShowSuccess] = useState(false); //state to control the display of the success message after newsletter subscription
 
-  const handleNewsletterSubmit = (e:React.FormEvent) => {
+  const handleNewsletterSubmit = async (e:React.FormEvent) => {
     e.preventDefault(); //prevent the default form submission behavior (page reload)
     if (email.trim()) {
-      //simulate sending to backend
-      console.log("New subscriber:", email);
+      try {
+      //sending email to new table in supabase
+      const { error } = await supabase
+        .from('newsletter_subscribers')
+        .insert([{ email: email.trim() }]);
+      
+        if (error) {
+          if (error.code === '23505') {
+            alert('This email is already subscribed!');
+          } else {
+            console.error("Nwesletter subscription error:", error.message);
+          }
+          return;
+        }
 
-      setShowSuccess(true); //show success message
-      setEmail(''); //clear the email input field
+        setShowSuccess(true); //show success message
+        setEmail(''); //clear the email input field
+        //hide success message after 4 sec.
+        setTimeout(() => setShowSuccess(false), 4000);
 
-      //hide success message after 4 sec.
-      setTimeout(() => setShowSuccess(false), 4000);
-    }
+        } catch (err) {
+          console.error("Unexpected newsletter error:", err);
+        };
+      }
   };
 
   //fetch exercises from supabase when component mounts
@@ -67,6 +85,9 @@ export default function Home() {
 
           if(programsData) setDbPrograms(programsData);
           if (progError) console.error("Error programs:", progError);
+
+          const {data: testimonialsData } = await supabase.from('testimonials').select('*').order('id', { ascending: true});
+          if (testimonialsData) setDbTestimonials(testimonialsData);
           
       } catch (error) {
         console.error("Unexpected error:", error);
@@ -194,37 +215,6 @@ export default function Home() {
                 />
               </div>
               ))}
-              {/*<ExerciseCard //old exercise tiles, now rendered from the data 
-                name="Push-Ups" 
-                difficulty="Beginner" 
-                description="Develop chest, shoulders and triceps. Perfect for beginners."
-                imageSrc="/exercises/pushup.jpg" 
-                alt="Push-Ups"
-              />
-              
-              <ExerciseCard 
-                name="Squats" 
-                difficulty="Beginner" 
-                description="The best lower body exercise. Builds powerful legs and core."
-                imageSrc="/exercises/squat.jpeg" 
-                alt="Squats"
-              />
-              
-              <ExerciseCard 
-                name="Dips" 
-                difficulty="Intermediate" 
-                description="Excellent for triceps and chest. Great pushing movement."
-                imageSrc="/exercises/dip.jpeg" 
-                alt="Dips"
-              />
-              
-              <ExerciseCard 
-                name="Plank" 
-                difficulty="Beginner" 
-                description="Builds insane core strength and stability."
-                imageSrc="/exercises/plank.jpg" 
-                alt="Plank"
-              />*/}
             </div>
           )} 
         </div>
@@ -305,96 +295,22 @@ export default function Home() {
               className="flex gap-6 overflow-x-auto pb-12 snap-x snap-mandatory scrollbar-hide scroll-smooth"
             >
             
-              <div className="bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center flex-shrink-0">
-                <img
-                  src="https://randomuser.me/api/portraits/men/32.jpg"
-                  alt="James Dean"
-                  className="w-20 h-20 rounded-2xl object-cover mb-6"
-                />
-                <p className="text-zinc-300 italic mb-8">
-                  "I went from 0 pull-ups to 12 in just 8 weeks. The progressions really work."
-                </p>
-                <div>
-                  <p className="font-semibold">James Dean</p>
-                  <p className="text-sm text-zinc-500">Carpenter • 4 months training</p>
+              {dbTestimonials.map((t) => (
+                <div key={t.id} className="bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center flex-shrink-0">
+                  <img
+                    src={t.image_url}
+                    alt={t.name}
+                    className="w-20 h-20 rounded-2xl object-cover mb-6"
+                  />
+                  <p className="text-zinc-300 italic mb-8">
+                    {t.text}
+                  </p>
+                  <div>
+                    <p className="font-semibold">{t.name}</p>
+                    <p className="text-sm text-zinc-500">{t.role}</p>
+                  </div>
                 </div>
-              </div>
-
-              <div className="bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center flex-shrink-0">
-                <img
-                  src="https://randomuser.me/api/portraits/women/44.jpg"
-                  alt="Elizabeth Taylor"
-                  className="w-20 h-20 rounded-2xl object-cover mb-6"
-                />  
-                <p className="text-zinc-300 italic mb-8">
-                  "Best decision I made this year. Lost 8kg and gained real strength without any gym equipment."
-                </p>
-                <div>
-                  <p className="font-semibold">Elizabeth Taylor</p>
-                  <p className="text-sm text-zinc-500">Teacher • 6 months training</p>
-                </div>
-              </div>
-
-              <div className="bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center flex-shrink-0">
-                <img
-                  src="https://randomuser.me/api/portraits/men/45.jpg"
-                  alt="Richard Burton"
-                  className="w-20 h-20 rounded-2xl object-cover mb-6"
-                />  
-                <p className="text-zinc-300 italic mb-8">
-                  "The technique explanations in the exercise section are gold. Finally understanding why my performance was bad."
-                </p>
-                <div>
-                  <p className="font-semibold">Richard Burton</p>
-                  <p className="text-sm text-zinc-500">Mechanic • 3 months training</p>
-                </div>
-              </div>
-
-              <div className='bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center'>
-                <img
-                  src="https://randomuser.me/api/portraits/women/65.jpg"
-                  alt='Sophia Rodriguez'
-                  className="w-20 h-20 rounded-2xl object-cover mb-6"
-                />
-                <p className="text-zinc-300 italic mb-8">
-                  "Finally found a training method that fits my busy lifestyle. Highly recommend!"
-                </p>
-                <div>
-                  <p className="font-semibold">Sophia Rodriguez</p>
-                  <p className="text-sm text-zinc-500">Nurse • 5 months training</p>
-                </div>
-              </div>
-
-              <div className="bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center flex-shrink-0">
-                <img
-                  src="https://randomuser.me/api/portraits/men/45.jpg"
-                  alt="Richard Burton"
-                  className="w-20 h-20 rounded-2xl object-cover mb-6"
-                />  
-                <p className="text-zinc-300 italic mb-8">
-                  "The technique explanations in the exercise section are gold. Finally understanding why my performance was bad."
-                </p>
-                <div>
-                  <p className="font-semibold">Richard Burton</p>
-                  <p className="text-sm text-zinc-500">Mechanic • 3 months training</p>
-                </div>
-              </div>
-
-              <div className="bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center flex-shrink-0">
-                <img
-                  src="https://randomuser.me/api/portraits/men/45.jpg"
-                  alt="Richard Burton"
-                  className="w-20 h-20 rounded-2xl object-cover mb-6"
-                />  
-                <p className="text-zinc-300 italic mb-8">
-                  "The technique explanations in the exercise section are gold. Finally understanding why my performance was bad."
-                </p>
-                <div>
-                  <p className="font-semibold">Richard Burton</p>
-                  <p className="text-sm text-zinc-500">Mechanic • 3 months training</p>
-                </div>
-              </div>
-
+              ))}
             </div>
             
             <button
