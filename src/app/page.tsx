@@ -1,366 +1,121 @@
 // src/app/page.tsx
 'use client';
 
-import ExerciseCard from '@/components/exercises/ExerciseCard';
-//import {exercises} from '@/data/exercises';
-import Modal from '@/components/ui/Modal';
 import { useState, useRef, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
+
+import Hero from '@/components/sections/Hero';
+import ExercisesSection from '@/components/sections/ExercisesSection';
+import ProgramsSection from '@/components/sections/ProgramsSection';
+import AboutSection from '@/components/sections/AboutSection';
+import TestimonialsSection from '@/components/sections/TestimonialsSection';
+import NewsletterSection from '@/components/sections/NewsletterSection';
+
+import Modal from '@/components/ui/Modal';
 import ProgramModal from '@/components/ui/ProgramModal';
 
+import { useSupabaseData } from '@/hooks/useSupabaseData';
+
 const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
 export default function Home() {
-
-  //ref for testimonials scroll container
-  const scrollContainer = useRef<HTMLDivElement>(null);
-
-  //state to hold the list of exercises (will be loaded from supabase later)
-  const[dbExercises, setDbExercises] = useState<any[]>([]);
-  const [loading,setLoading] = useState(true);
-
-  //states for programs
-  const [dbPrograms, setDbPrograms] = useState<any[]>([]);
-  const [loadingPrograms, setLoadingPrograms] = useState(true);
   
-  //states for testimonials
-  const [dbTestimonials, setDbTestimonials] = useState<any[]>([]);
+  // Database States
+  const { 
+    dbExercises,
+    dbPrograms,
+    dbTestimonials,
+    loading, 
+    loadingPrograms
+   } = useSupabaseData();
 
-  //search and filter states
-  const [searchTerm, setSearchTerm] = useState(''); //state that holds the current value of the search input/initially empty string
-  const [difficultyFilter, setDifficultyFilter] = useState(''); //state that holds the current value of the difficulty filter/initially empty string
+  // Search & Filter
+  const [searchTerm, setSearchTerm] = useState('');
+  const [difficultyFilter, setDifficultyFilter] = useState('');
 
-  //newsletter states
-  const[email, setEmail] = useState(''); //state to hold the current value of the email input in the newsletter subscription form
-  const[showSuccess, setShowSuccess] = useState(false); //state to control the display of the success message after newsletter subscription
+  // Newsletter
+  const [email, setEmail] = useState('');
+  const [showSuccess, setShowSuccess] = useState(false);
 
-  const handleNewsletterSubmit = async (e:React.FormEvent) => {
-    e.preventDefault(); //prevent the default form submission behavior (page reload)
-    if (email.trim()) {
-      try {
-      //sending email to new table in supabase
-      const { error } = await supabase
-        .from('newsletter_subscribers')
-        .insert([{ email: email.trim() }]);
-      
-        if (error) {
-          if (error.code === '23505') {
-            alert('This email is already subscribed!');
-          } else {
-            console.error("Nwesletter subscription error:", error.message);
-          }
-          return;
-        }
+  // Modals
+  const [selectedExercise, setSelectedExercise] = useState<any>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-        setShowSuccess(true); //show success message
-        setEmail(''); //clear the email input field
-        //hide success message after 4 sec.
-        setTimeout(() => setShowSuccess(false), 4000);
-
-        } catch (err) {
-          console.error("Unexpected newsletter error:", err);
-        };
-      }
-  };
-
-  //fetch exercises from supabase when component mounts
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const { data: exercisesData, error: exError } = await supabase
-          .from('exercises') //name of the table in supabase
-          .select('*') //select all columns
-          .order('id', { ascending: true }); //order by id in ascending order (optional, but helps to have a consistent order)
-
-          if (exercisesData) setDbExercises(exercisesData);
-          if (exError) console.error("Error exercises:", exError);
-
-          const {data: programsData, error: progError} = await supabase
-          .from('programs')
-          .select('*')
-          .order('id', { ascending: true });
-
-          if(programsData) setDbPrograms(programsData);
-          if (progError) console.error("Error programs:", progError);
-
-          const {data: testimonialsData } = await supabase.from('testimonials').select('*').order('id', { ascending: true});
-          if (testimonialsData) setDbTestimonials(testimonialsData);
-          
-      } catch (error) {
-        console.error("Unexpected error:", error);
-      } finally {
-         setLoading(false); //set loading to false after fetch is complete (whether successful or not)
-         setLoadingPrograms(false);
-        }
-      }
-      
-      fetchData(); //call the async function to fetch both exercises and programs when the component mounts
-    }, []);
-
-    
-
-  //Modal states
-  const [selectedExercise, setSelectedExercise] = useState<any>(null); //state to hold the currently selected exercise for the modal
-  const [isModalOpen, setIsModalOpen] = useState(false); //state to control the visibility of the modal
+  const [selectedProgram, setSelectedProgram] = useState<any>(null);
+  const [isProgramModalOpen, setIsProgramModalOpen] = useState(false);
 
   const openModal = (exercise: any) => {
-    setSelectedExercise(exercise); //set the selected exercise to be displayed in the modal
-    setIsModalOpen(true); //open the modal
+    setSelectedExercise(exercise);
+    setIsModalOpen(true);
   };
 
   const closeModal = () => {
-      setIsModalOpen(false); //close the modal
-      setSelectedExercise(null); //clear the selected exercise
-    };
+    setIsModalOpen(false);
+    setSelectedExercise(null);
+  };
 
-    const [selectedProgram, setSelectedProgram] = useState<any>(null);
-    const [isProgramModalOpen, setIsProgramModalOpen] = useState(false);
+  const openProgramModal = (program: any) => {
+    setSelectedProgram(program);
+    setIsProgramModalOpen(true);
+  };
 
-    const openProgramModal = (program:any) => {
-      setSelectedProgram(program);
-      setIsProgramModalOpen(true);
-    };
+  const closeProgramModal = () => {
+    setIsProgramModalOpen(false);
+    setSelectedProgram(null);
+  };
 
-    const closeProgramModal = () => {
-      setIsProgramModalOpen(false);
-      setSelectedProgram(null);
-    };
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (email.trim()) {
+      try {
+        const { error } = await supabase
+          .from('newsletter_subscribers')
+          .insert([{ email: email.trim() }]);
 
-    //filter exercises based on search term and difficulty filter/filteredExercises is a new array that contains only the exercises that match the search term and the selected difficulty filter
-    const filteredExercises = dbExercises.filter((exercise) => {
-      const matchesSearch = exercise.name.toLowerCase().includes(searchTerm.toLowerCase()); //check if exercise name includes the search term (case-insensitive)
-      const matchesFilter = difficultyFilter === '' || exercise.difficulty === difficultyFilter; //check if exercise matches the selected difficulty filter (or if no filter is selected)
-      
-      return matchesSearch && matchesFilter; 
-    });
-  
+        if (error && error.code !== '23505') {
+          console.error("Newsletter error:", error.message);
+          return;
+        }
+
+        setShowSuccess(true);
+        setEmail('');
+        setTimeout(() => setShowSuccess(false), 4000);
+      } catch (err) {
+        console.error("Unexpected error:", err);
+      }
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 text-white">
+      <Hero />
       
-      {/* Hero Section */}
-      <div className="relative h-screen flex items-center justify-center overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-zinc-900 via-black to-zinc-950" />
-        
-        <div className="relative z-10 text-center px-6 max-w-5xl mx-auto">
-          <h1 className="text-6xl md:text-7xl font-bold tracking-tighter mb-6">
-            MASTER YOUR BODY
-          </h1>
-          <p className="text-2xl text-zinc-400 mb-10">
-            Real strength. No equipment. No excuses.
-          </p>
+      <ExercisesSection 
+        dbExercises={dbExercises}
+        loading={loading}
+        onOpenModal={openModal}
+      />
 
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <a href="#exercises" className="bg-emerald-500 hover:bg-emerald-600 text-black font-semibold px-10 py-4 rounded-2xl text-lg transition-all active:scale-95">
-              Start Training Now
-            </a>
-            <a href="#programs" className="border border-zinc-600 hover:bg-zinc-900 font-semibold px-10 py-4 rounded-2xl text-lg transition-all">
-              Browse Programs
-            </a>
-          </div>
-        </div>
-      </div>
+      <ProgramsSection 
+        dbPrograms={dbPrograms}
+        loadingPrograms={loadingPrograms}
+        onOpenProgramModal={openProgramModal}
+      />
 
-      {/* Exercises Section with Search and Filter */}
-      <section id="exercises" className="py-20 px-6 bg-zinc-900"> 
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-5xl font-bold mb-4">All Exercises</h2>
-            <p className="text-zinc-400 text-lg">Browse our full collection</p>
-          </div>
+      <AboutSection/>
 
-          {/*Search and Filter Bar*/}
-          <div className="flex flex-col md:flex-row gap-4 mb-10">
-            <input    //controlled component element: <input>. its value is controlled by react state (searchTerm). onChange handler updates the state whenever user types in the input field, ensuring that the displayed value always reflects the current state of searchTerm
-              type="text"
-              placeholder="Search exercises..."
-              className="flex-1 bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-3 text-white focus:outline-none focus:border-emerald-500"
-              onChange={(e) => setSearchTerm(e.target.value)} //search function for placeholder/onChasnge={}linstenes for any change in the input/(e) is the event object/e.target is the actual input element triggered the event/e.target.value shows whatever user has typed in the search bar/console.log changed to setSearchTerm to update the searchTerm state with the current value of the input field
-            />
+      <TestimonialsSection dbTestimonials={dbTestimonials} />
 
-            <select 
-              className="bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-3 text-white focus:outline-none focus:border-emerald-500"
-              onChange={(e) => setDifficultyFilter(e.target.value)} //filter function for difficulty dropdown/onChange listens for any change in the select element/updates the difficultyFilter state with the selected value
-            >
-              <option value="">All levels</option>
-              <option value="Beginner">Beginner</option>
-              <option value="Intermediate">Intermediate</option>
-              <option value="Advanced">Advanced</option>
-            </select>
-          </div>
-              
-              
-          {/* Exercise Grid */}
-          {loading ? ( //conditional rendering: if loading is true, show loading message. otherwise, show the exercise grid
-            <div className='text-center text-zinc-400 py-10 text-xl'>
-              Loading exercises...
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6"> {/*loop that navigates through exercises from data/exercises.ts/.map()= For each exercise, render an ExerciseCard/changed from exercises to filteredExercises*/}
-              {filteredExercises.map((exercise) => (
-                <div
-                  key={exercise.id}
-                  onClick={() => openModal(exercise)}
-                  className= "cursor-pointer"
-                >
-                <ExerciseCard 
-                  key={exercise.id}
-                  name={exercise.name} 
-                  difficulty={exercise.difficulty} 
-                  description={exercise.description}
-                  imageSrc={exercise.imageSrc} 
-                  alt={exercise.name}
-                />
-              </div>
-              ))}
-            </div>
-          )} 
-        </div>
-      </section>
+      <NewsletterSection 
+        onNewsletterSubmit={handleNewsletterSubmit}
+        email={email}
+        setEmail={setEmail}
+        showSuccess={showSuccess}
+      />
 
-
-      
-      {/*Programs Section*/}
-      <section id="programs" className="py-20 px-6 bg-zinc-950">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-5xl font-bold mb-4">Training Programs</h2>
-            <p className="text-zinc-400 text-lg">Structured routines tailored to your level</p>    
-          </div>
-
-          {loadingPrograms ? (
-            <div className="text-center text-zinc-500 py-10 text-xl">Loading Programs...</div>
-          ) :(
-            <div className="grid md:grid-cols-2 gap-8">
-              {dbPrograms.map((program) => (
-                <div
-                  key={program.id}
-                  onClick={() => openProgramModal(program)}
-                  className="bg-zinc-900 border-zinc-800 p-8 rounded-3xl hover:border-emerald-500/50 transition-all cursor-pointer flex flex-col justify-between group"
-                >
-                  <div>
-                    <div className="flex justify-between items-start mb-4">
-                      <span className="text-xs font-semibold tracking-wider uppercase text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full">
-                        {program.difficulty}
-                      </span>
-                    </div>
-                    <h3 className="text-2xl font-bold mb-3 group-hover:text-emerald-400 transition-colors">{program.title}</h3>
-                    <p className="text-zinc-400 leading-relaxed mb-6">{program.description}</p>
-                  </div>
-
-                  <div className="text-emerald-400 font-semibold flex items-center gap-2 text-sm">
-                    View Full Routine <span className="group-hover:translate-x-1 transition-transform"></span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-          
-
-      {/*About Section*/}
-      <section id="about" className='py-20 px-6 bg-zinc-900'>
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-5xl font-bold mb-8">About Calistenics</h2>
-          <p className='text-zinc-400 text-lg leading-relaxed'>
-            Calistenics- the art of building real strenght using only your bodyweight. No expensive gym memberships, no facy equipment- just consistent effort and proper technique.
-          </p>
-        </div>
-      </section>
-
-      {/* Testimonials + Newsletter Section */}
-      <section className="py-20 px-6 bg-black">
-        <div className="max-w-6xl mx-auto">
-          
-          {/* Testimonials */}
-          <div className="text-center mb-16">
-            <h2 className="text-5xl font-bold mb-4">Real Results, Real People</h2>
-            <p className="text-zinc-400 text-lg">Don't just take our word for it</p>
-          </div>
-
-          <div className="relative">
-
-            <button
-              onClick={() => scrollContainer.current?.scrollBy({ left: -400, behavior: 'smooth' })}
-              className="absolute -left-4 top-1/2 -translate-y-1/2 w-11 h-11 bg-black/80 hover:bg-black border border-zinc-700 rounded-full flex items-center justify-center text-2xl z-20 hidden md:flex transition-all"
-            >
-              ←
-            </button>
-
-            <div 
-              ref={scrollContainer}
-              className="flex gap-6 overflow-x-auto pb-12 snap-x snap-mandatory scrollbar-hide scroll-smooth"
-            >
-            
-              {dbTestimonials.map((t) => (
-                <div key={t.id} className="bg-zinc-900 p-8 rounded-3xl min-w-[380px] snap-center flex-shrink-0">
-                  <img
-                    src={t.image_url}
-                    alt={t.name}
-                    className="w-20 h-20 rounded-2xl object-cover mb-6"
-                  />
-                  <p className="text-zinc-300 italic mb-8">
-                    {t.text}
-                  </p>
-                  <div>
-                    <p className="font-semibold">{t.name}</p>
-                    <p className="text-sm text-zinc-500">{t.role}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            
-            <button
-              onClick={() => scrollContainer.current?.scrollBy({ left: 400, behavior: 'smooth' })}
-              className="absolute right-6 top-1/2 -translate-y-1/2 w-12 h-12 bg-black/90 hover:bg-black border border-zinc-700 rounded-full flex items-center justify-center text-3xl z-20 hidden md:flex transition-all"
-            >
-              →
-            </button>
-
-          </div>
-
-          {/* Newsletter */}
-          <div className="bg-zinc-900 rounded-3xl p-12 text-center">
-            <h3 className="text-3xl font-bold mb-3">Stay Updated</h3>
-            <p className="text-zinc-400 mb-8 max-w-md mx-auto">
-              Get weekly tips, new workout programs, and progress advice directly to your inbox.
-            </p>
-            
-            <div className="max-w-md mx-auto">
-              <form onSubmit={handleNewsletterSubmit} className="flex gap-3">
-
-                <input 
-                  type="email" 
-                  placeholder="Enter your email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="flex-1 bg-zinc-800 border border-zinc-700 rounded-2xl px-6 py-4 text-white focus:outline-none focus:border-emerald-500"
-                  required
-                />
-                <button 
-                type="submit"
-                className="bg-emerald-500 hover:bg-emerald-600 text-black font-semibold px-10 py-4 rounded-2xl transition-all active:scale-95 whitespace-nowrap"
-                >
-                  Subscribe
-                </button>
-              </form>
-            </div>
-
-            {showSuccess && (
-              <p className="text-emerald-400 mt-6 font-medium">
-                ✓ Thank you! You've been subscribed successfully.
-              </p>
-            )}
-
-            <p className="text-xs text-zinc-500 mt-4">We respect your inbox. Unsubscribe anytime.</p>
-          </div>
-
-        </div>
-      </section>
-      
       {isModalOpen && selectedExercise && (
         <Modal 
           exercise={selectedExercise}
@@ -376,7 +131,6 @@ export default function Home() {
           onClose={closeProgramModal}
         />
       )}
-
     </div>
   );
 }
